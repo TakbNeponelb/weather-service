@@ -1,11 +1,14 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"sync"
 	"time"
+	"wether-service/internal/client/http/geocoding"
+	"wether-service/internal/client/http/open_meteo"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -18,14 +21,39 @@ func main() {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 
+	httpClient := &http.Client{
+		Timeout: time.Second * 10,
+	}
+	geocodingClient := geocoding.NewClient(httpClient)
+	openMeteoClient := open_meteo.NewClient(httpClient)
+
 	r.Get("/{city}", func(w http.ResponseWriter, r *http.Request) {
 		city := chi.URLParam(r, "city")
 
 		fmt.Printf("Requested city: %s\n", city)
 
-		_, err := w.Write([]byte("Хай!!!"))
+		geoRes, err := geocodingClient.GetCoords(city)
 		if err != nil {
 			log.Println(err)
+			return
+		}
+
+		openMeteoRes, err := openMeteoClient.GetTemperature(geoRes.Latitude, geoRes.Longitude)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		raw, err := json.Marshal(openMeteoRes)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		_, err = w.Write(raw)
+		if err != nil {
+			log.Println(err)
+			return
 		}
 	})
 

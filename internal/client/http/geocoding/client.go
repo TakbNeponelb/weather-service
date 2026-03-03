@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-type Response []struct {
+type Response struct {
 	Name      string  `json:"name"`
 	Country   string  `json:"country"`
 	Latitude  float64 `json:"latitude"`
@@ -14,10 +14,10 @@ type Response []struct {
 }
 
 type client struct {
-	httpClient http.Client
+	httpClient *http.Client
 }
 
-func NewClient(httpClient http.Client) *client {
+func NewClient(httpClient *http.Client) *client {
 	return &client{
 		httpClient: httpClient,
 	}
@@ -33,12 +33,14 @@ func (c *client) GetCoords(city string) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
+	defer res.Body.Close()
+
 	if res.StatusCode != http.StatusOK {
 		return Response{}, fmt.Errorf("status code %d", res.StatusCode)
 	}
 
 	var geoResp struct {
-		Results Response `json:"results"`
+		Results []Response `json:"results"`
 	}
 
 	err = json.NewDecoder(res.Body).Decode(&geoResp)
@@ -46,5 +48,5 @@ func (c *client) GetCoords(city string) (Response, error) {
 		return Response{}, err
 	}
 
-	return geoResp.Results, nil
+	return geoResp.Results[0], nil
 }
